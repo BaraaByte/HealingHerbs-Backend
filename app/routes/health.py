@@ -1,0 +1,195 @@
+from flask import Blueprint, request
+from datetime import datetime
+from app import db
+from app.models.health import HealthMetric, MedicalTest
+from app.utils.response import APIResponse, PaginationHelper
+from app.utils.decorators import token_required
+from app.utils.errors import ValidationError, NotFoundError
+
+health_bp = Blueprint('health', __name__, url_prefix='/health')
+
+
+@health_bp.route('/metrics', methods=['GET'])
+@token_required
+def get_health_metrics(current_user):
+    """Get user health metrics."""
+    try:
+        page, per_page = PaginationHelper.get_pagination_params(request)
+        
+        query = HealthMetric.query.filter_by(user_id=current_user.id).order_by(
+            HealthMetric.date_recorded.desc()
+        )
+        
+        items, total = PaginationHelper.paginate_query(query, page, per_page)
+        
+        return APIResponse.paginated(
+            [item.to_dict() for item in items],
+            total,
+            page,
+            per_page
+        )
+    
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/metrics', methods=['POST'])
+@token_required
+def create_health_metric(current_user):
+    """Create health metric entry."""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            raise ValidationError("Request body is required")
+        
+        # Parse date_recorded
+        date_recorded = data.get('date_recorded')
+        if not date_recorded:
+            date_recorded = datetime.utcnow()
+        else:
+            try:
+                date_recorded = datetime.fromisoformat(date_recorded)
+            except (ValueError, TypeError):
+                raise ValidationError("Invalid date_recorded format (use ISO format)")
+        
+        metric = HealthMetric(
+            user_id=current_user.id,
+            heart_rate=data.get('heart_rate'),
+            blood_pressure_systolic=data.get('blood_pressure', {}).get('systolic'),
+            blood_pressure_diastolic=data.get('blood_pressure', {}).get('diastolic'),
+            temperature=data.get('temperature'),
+            oxygen_saturation=data.get('oxygen_saturation'),
+            sleep_hours=data.get('sleep_hours'),
+            water_intake=data.get('water_intake'),
+            exercise_minutes=data.get('exercise_minutes'),
+            notes=data.get('notes'),
+            date_recorded=date_recorded,
+        )
+        
+        db.session.add(metric)
+        db.session.commit()
+        
+        return APIResponse.success(metric.to_dict(), message="Health metric recorded", status_code=201)
+    
+    except ValidationError as e:
+        return APIResponse.error(str(e), status_code=400)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/metrics/<int:metric_id>', methods=['DELETE'])
+@token_required
+def delete_health_metric(current_user, metric_id):
+    """Delete health metric."""
+    try:
+        metric = HealthMetric.query.filter_by(
+            id=metric_id,
+            user_id=current_user.id
+        ).first()
+        
+        if not metric:
+            raise NotFoundError("Health metric not found")
+        
+        db.session.delete(metric)
+        db.session.commit()
+        
+        return APIResponse.success(message="Health metric deleted")
+    
+    except NotFoundError as e:
+        return APIResponse.error(str(e), status_code=404)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/medical-tests', methods=['GET'])
+@token_required
+def get_medical_tests(current_user):
+    """Get user medical tests."""
+    try:
+        page, per_page = PaginationHelper.get_pagination_params(request)
+        
+        query = MedicalTest.query.filter_by(user_id=current_user.id).order_by(
+            MedicalTest.test_date.desc()
+        )
+        
+        items, total = PaginationHelper.paginate_query(query, page, per_page)
+        
+        return APIResponse.paginated(
+            [item.to_dict() for item in items],
+            total,
+            page,
+            per_page
+        )
+    
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/medical-tests', methods=['POST'])
+@token_required
+def create_medical_test(current_user):
+    """Create medical test entry."""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            raise ValidationError("Request body is required")
+        
+        if not data.get('test_name'):
+            raise ValidationError("test_name is required")
+        
+        # Parse test_date
+        test_date = data.get('test_date')
+        if not test_date:
+            test_date = datetime.utcnow()
+        else:
+            try:
+                test_date = datetime.fromisoformat(test_date)
+            except (ValueError, TypeError):
+                raise ValidationError("Invalid test_date format (use ISO format)")
+        
+        medical_test = MedicalTest(
+            user_id=current_user.id,
+            test_name=data['test_name'],
+            test_result=data.get('test_result'),
+            reference_range=data.get('reference_range'),
+            unit=data.get('unit'),
+            status=data.get('status'),
+            attachment_url=data.get('attachment_url'),
+            test_date=test_date,
+        )
+        
+        db.session.add(medical_test)
+        db.session.commit()
+        
+        return APIResponse.success(medical_test.to_dict(), message="Medical test recorded", status_code=201)
+    
+    except ValidationError as e:
+        return APIResponse.error(str(e), status_code=400)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/medical-tests/<int:test_id>', methods=['DELETE'])
+@token_required
+def delete_medical_test(current_user, test_id):
+    """Delete medical test."""
+    try:
+        medical_test = MedicalTest.query.filter_by(
+            id=test_id,
+            user_id=current_user.id
+        ).first()
+        
+        if not medical_test:
+            raise NotFoundError("Medical test not found")
+        
+        db.session.delete(medical_test)
+        db.session.commit()
+        
+        return APIResponse.success(message="Medical test deleted")
+    
+    except NotFoundError as e:
+        return APIResponse.error(str(e), status_code=404)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
