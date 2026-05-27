@@ -6,7 +6,7 @@ from app.utils.response import APIResponse, PaginationHelper
 from app.utils.decorators import token_required
 from app.utils.errors import ValidationError, NotFoundError
 
-health_bp = Blueprint('health', __name__, url_prefix='/health')
+health_bp = Blueprint('health', __name__, url_prefix='')
 
 
 @health_bp.route('/metrics', methods=['GET'])
@@ -136,27 +136,29 @@ def create_medical_test(current_user):
         if not data:
             raise ValidationError("Request body is required")
         
-        if not data.get('test_name'):
-            raise ValidationError("test_name is required")
+        if not data.get('title'):
+            raise ValidationError("title is required")
         
-        # Parse test_date
-        test_date = data.get('test_date')
+        test_date = data.get('date')
+        time_value = data.get('time')
         if not test_date:
             test_date = datetime.utcnow()
         else:
             try:
-                test_date = datetime.fromisoformat(test_date)
+                if time_value:
+                    test_date = datetime.fromisoformat(f"{test_date}T{time_value}")
+                else:
+                    test_date = datetime.fromisoformat(test_date)
             except (ValueError, TypeError):
-                raise ValidationError("Invalid test_date format (use ISO format)")
+                raise ValidationError("Invalid date or time format")
         
         medical_test = MedicalTest(
             user_id=current_user.id,
-            test_name=data['test_name'],
-            test_result=data.get('test_result'),
-            reference_range=data.get('reference_range'),
-            unit=data.get('unit'),
-            status=data.get('status'),
-            attachment_url=data.get('attachment_url'),
+            title=data['title'],
+            subtitle=data.get('subtitle'),
+            type=data.get('type'),
+            result=data.get('result'),
+            notes=data.get('notes'),
             test_date=test_date,
         )
         
@@ -169,6 +171,84 @@ def create_medical_test(current_user):
         return APIResponse.error(str(e), status_code=400)
     except Exception as e:
         return APIResponse.error(str(e), status_code=500)
+
+
+def _fetch_user_medical_test(current_user, test_id):
+    medical_test = MedicalTest.query.filter_by(
+        id=test_id,
+        user_id=current_user.id
+    ).first()
+    if not medical_test:
+        raise NotFoundError("Medical test not found")
+    return medical_test
+
+
+@health_bp.route('/medical-tests/<int:test_id>', methods=['GET'])
+@token_required
+def get_medical_test(current_user, test_id):
+    """Get a single medical test by ID."""
+    try:
+        medical_test = _fetch_user_medical_test(current_user, test_id)
+        return APIResponse.success(medical_test.to_dict())
+    except NotFoundError as e:
+        return APIResponse.error(str(e), status_code=404)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/medicalTests/all/<int:test_id>/', methods=['GET'])
+@token_required
+def get_medical_test_alias(current_user, test_id):
+    """Alias route for legacy frontend medical test detail URL."""
+    return get_medical_test(current_user, test_id)
+
+
+@health_bp.route('/medical-tests/<int:test_id>', methods=['PUT'])
+@token_required
+def update_medical_test(current_user, test_id):
+    """Update medical test entry."""
+    try:
+        medical_test = _fetch_user_medical_test(current_user, test_id)
+        data = request.get_json()
+
+        if not data:
+            raise ValidationError("Request body is required")
+
+        if 'title' in data:
+            medical_test.title = data['title']
+        if 'subtitle' in data:
+            medical_test.subtitle = data['subtitle']
+        if 'type' in data:
+            medical_test.type = data['type']
+        if 'result' in data:
+            medical_test.result = data['result']
+        if 'notes' in data:
+            medical_test.notes = data['notes']
+        if 'date' in data or 'time' in data:
+            date_value = data.get('date')
+            time_value = data.get('time')
+            try:
+                if date_value and time_value:
+                    medical_test.test_date = datetime.fromisoformat(f"{date_value}T{time_value}")
+                elif date_value:
+                    medical_test.test_date = datetime.fromisoformat(date_value)
+            except (ValueError, TypeError):
+                raise ValidationError("Invalid date or time format")
+
+        db.session.commit()
+
+        return APIResponse.success(medical_test.to_dict(), message="Medical test updated")
+    except (NotFoundError, ValidationError) as e:
+        return APIResponse.error(str(e), status_code=e.status_code)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@health_bp.route('/medicalTests/all/<int:test_id>/', methods=['PUT'])
+@token_required
+def update_medical_test_alias(current_user, test_id):
+    """Alias route for legacy frontend medical test update URL."""
+    return update_medical_test(current_user, test_id)
 
 
 @health_bp.route('/medical-tests/<int:test_id>', methods=['DELETE'])

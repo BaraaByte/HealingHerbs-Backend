@@ -23,6 +23,10 @@ class User(db.Model):
     age = db.Column(db.Integer)
     height = db.Column(db.Float)  # in cm
     weight = db.Column(db.Float)  # in kg
+    gender = db.Column(db.String(20))
+    diseases = db.Column(db.Text)
+    allergies = db.Column(db.Text)
+    medications = db.Column(db.Text)
     profile_picture = db.Column(db.String(500))
     bio = db.Column(db.Text)
     role = db.Column(db.Enum(UserRole), default=UserRole.USER)
@@ -66,6 +70,10 @@ class User(db.Model):
             'age': self.age,
             'height': self.height,
             'weight': self.weight,
+            'gender': self.gender,
+            'diseases': self.diseases,
+            'allergies': self.allergies,
+            'medications': self.medications,
             'profile_picture': self.profile_picture,
             'bio': self.bio,
             'role': self.role.value if self.role else None,

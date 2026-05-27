@@ -41,7 +41,7 @@ def create_app(config_name='development'):
     })
     
     # Register blueprints with /api prefix
-    from app.routes import auth_bp, appointments_bp, herbs_bp, community_bp, ai_bp, health_bp
+    from app.routes import auth_bp, appointments_bp, herbs_bp, community_bp, ai_bp, health_bp, daily_stats_bp, reports_bp
     
     app.register_blueprint(auth_bp, url_prefix='/api/v1')
     app.register_blueprint(appointments_bp, url_prefix='/api/v1')
@@ -49,6 +49,8 @@ def create_app(config_name='development'):
     app.register_blueprint(community_bp, url_prefix='/api/v1')
     app.register_blueprint(ai_bp, url_prefix='/api/v1')
     app.register_blueprint(health_bp, url_prefix='/api/v1')
+    app.register_blueprint(daily_stats_bp, url_prefix='/api/v1')
+    app.register_blueprint(reports_bp, url_prefix='/api/v1')
     
     # Register error handlers
     from app.utils.errors import register_error_handlers

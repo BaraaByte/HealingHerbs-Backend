@@ -89,6 +89,13 @@ def get_chat_history(current_user):
         return APIResponse.error(str(e), status_code=500)
 
 
+@ai_bp.route('/history', methods=['GET'])
+@token_required
+def get_chat_history_alias(current_user):
+    """Alias for the frontend AI history endpoint."""
+    return get_chat_history(current_user)
+
+
 @ai_bp.route('/chat', methods=['POST'])
 @token_required
 def send_chat_message(current_user):

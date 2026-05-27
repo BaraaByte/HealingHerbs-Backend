@@ -2,11 +2,12 @@ from flask import Blueprint, request
 from datetime import datetime
 from app import db
 from app.models.community import Recipe, Question, Answer, Comment, Vote, ContentStatus
+from app.models.herb import Herb
 from app.utils.response import APIResponse, PaginationHelper
 from app.utils.decorators import token_required, optional_token
 from app.utils.errors import ValidationError, NotFoundError, AuthorizationError
 
-community_bp = Blueprint('community', __name__, url_prefix='/community')
+community_bp = Blueprint('community', __name__, url_prefix='')
 
 
 # Recipe endpoints
@@ -59,6 +60,41 @@ def get_recipe(current_user, recipe_id):
     
     except NotFoundError as e:
         return APIResponse.error(str(e), status_code=404)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@community_bp.route('/stories', methods=['GET'])
+@optional_token
+def get_stories(current_user):
+    """Get community story cards for herbal content."""
+    try:
+        herbs = Herb.query.filter_by(is_approved=True).order_by(Herb.name).limit(6).all()
+        stories = []
+
+        if herbs:
+            for index, herb in enumerate(herbs, start=1):
+                stories.append({
+                    'id': index,
+                    'herb': herb.id,
+                    'title': herb.name,
+                    'short_description': herb.description[:120] if herb.description else f'قصة عشبة {herb.name}',
+                    'story': herb.description or f'تعرف على فوائد عشبة {herb.name} واستخداماتها الصحية.',
+                    'image_url': herb.image_url or 'https://via.placeholder.com/640x360?text=' + herb.name,
+                })
+        else:
+            stories = [
+                {
+                    'id': 1,
+                    'herb': 1,
+                    'title': 'قصة النعناع الشافية',
+                    'short_description': 'اكتشف كيف استخدمت الشعوب النعناع في علاج مشاكل الهضم.',
+                    'story': 'النعناع كان دواءً تقليدياً لتهدئة المعدة وتحسين الهضم. استخدمته الأجيال لتحضير شاي صحي ومهدئ.',
+                    'image_url': 'https://via.placeholder.com/640x360?text=Mint',
+                }
+            ]
+
+        return APIResponse.success(stories)
     except Exception as e:
         return APIResponse.error(str(e), status_code=500)
 
@@ -213,6 +249,23 @@ def get_question(current_user, question_id):
         
         return APIResponse.success(data)
     
+    except NotFoundError as e:
+        return APIResponse.error(str(e), status_code=404)
+    except Exception as e:
+        return APIResponse.error(str(e), status_code=500)
+
+
+@community_bp.route('/questions/<int:question_id>/answers', methods=['GET'])
+@optional_token
+def get_question_answers(current_user, question_id):
+    """Get answers for a specific question."""
+    try:
+        question = Question.query.get(question_id)
+        
+        if not question or question.status != ContentStatus.PUBLISHED:
+            raise NotFoundError("Question not found")
+        
+        return APIResponse.success([answer.to_dict() for answer in question.answers])
     except NotFoundError as e:
         return APIResponse.error(str(e), status_code=404)
     except Exception as e:

@@ -38,6 +38,13 @@ def register():
             email=data['email'],
             first_name=data.get('first_name', ''),
             last_name=data.get('last_name', ''),
+            age=data.get('age'),
+            height=data.get('height'),
+            weight=data.get('weight'),
+            gender=data.get('gender'),
+            diseases=data.get('diseases'),
+            allergies=data.get('allergies'),
+            medications=data.get('medications'),
         )
         user.set_password(data['password'])
         
@@ -151,6 +158,7 @@ def get_current_user(current_user):
     return APIResponse.success(current_user.to_dict(include_email=True))
 
 
+@auth_bp.route('/me', methods=['PUT'])
 @auth_bp.route('/update-profile', methods=['PUT'])
 @token_required
 def update_profile(current_user):
@@ -162,7 +170,10 @@ def update_profile(current_user):
             raise ValidationError("Request body is required")
         
         # Update allowed fields
-        allowed_fields = ['first_name', 'last_name', 'bio', 'age', 'height', 'weight', 'profile_picture']
+        allowed_fields = [
+            'first_name', 'last_name', 'bio', 'age', 'height', 'weight', 'profile_picture',
+            'gender', 'diseases', 'allergies', 'medications'
+        ]
         for field in allowed_fields:
             if field in data:
                 setattr(current_user, field, data[field])

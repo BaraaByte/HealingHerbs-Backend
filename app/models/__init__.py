@@ -3,7 +3,7 @@ from .appointment import Appointment
 from .herb import Herb
 from .community import Recipe, Question, Answer, Comment, Vote
 from .chat import ChatHistory
-from .health import HealthMetric, MedicalTest
+from .health import HealthMetric, MedicalTest, DailyStat
 
 __all__ = [
     'User',
@@ -18,4 +18,5 @@ __all__ = [
     'ChatHistory',
     'HealthMetric',
     'MedicalTest',
+    'DailyStat',
 ]
